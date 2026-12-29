@@ -1,4 +1,5 @@
-﻿import adminAuthHandler from '../server-handlers/admin-auth.js';
+﻿import plannerDataHandler from '../server-handlers/planner-data.js';
+import adminAuthHandler from '../server-handlers/admin-auth.js';
 import adminAccessHandler from '../server-handlers/admin-access.js';
 import adminHealthHandler from '../server-handlers/admin-health.js';
 import adminUpdateHandler from '../server-handlers/admin-update.js';
@@ -35,8 +36,10 @@ import vendorProductChatHandler from '../server-handlers/vendor-product-chat.js'
 import appDownloadHandler from '../server-handlers/app-download.js';
 import r2StorageUploadHandler from '../server-handlers/r2-storage-upload.js';
 import masterclassRegistrationEmailHandler from '../server-handlers/masterclass-registration-email.js';
+import { applyApiSecurityHeaders } from '../server-handlers/lib/security.js';
 
 const handlers = {
+  '/planner-data': plannerDataHandler,
   '/app-download': appDownloadHandler,
   '/r2-storage-upload': r2StorageUploadHandler,
   '/admin-auth': adminAuthHandler,
@@ -88,11 +91,9 @@ export default async function handler(req, res) {
   const route = requestUrl.pathname.startsWith('/api/')
     ? requestUrl.pathname.slice('/api'.length)
     : requestUrl.pathname;
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Max-Age', '86400');
+  const allowedOrigin = applyApiSecurityHeaders(req, res);
   if (req.method === 'OPTIONS') {
+    if (!allowedOrigin) return sendJson(res, 403, { error: 'Origin not allowed' });
     res.statusCode = 204;
     return res.end();
   }
