@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 let cachedClient;
@@ -52,4 +52,30 @@ export async function downloadR2Object(key) {
   const chunks = [];
   for await (const chunk of result.Body) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
+}
+
+export async function uploadR2Object(key, body, contentType = 'application/octet-stream') {
+  return getR2Client().send(new PutObjectCommand({
+    Bucket: process.env.R2_BUCKET_NAME,
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+    CacheControl: 'no-store',
+  }));
+}
+
+export async function listR2ObjectKeys(prefix) {
+  const keys = [];
+  let continuationToken;
+  do {
+    const result = await getR2Client().send(new ListObjectsV2Command({
+      Bucket: process.env.R2_BUCKET_NAME,
+      Prefix: prefix,
+      ContinuationToken: continuationToken,
+      MaxKeys: 1000,
+    }));
+    keys.push(...(result.Contents || []).map((object) => object.Key).filter(Boolean));
+    continuationToken = result.IsTruncated ? result.NextContinuationToken : undefined;
+  } while (continuationToken);
+  return keys;
 }

@@ -44,9 +44,11 @@ import vendorProductChatHandler from './server-handlers/vendor-product-chat.js';
 import resendInboundHandler from './server-handlers/resend-inbound.js';
 import appDownloadHandler from './server-handlers/app-download.js';
 import r2StorageUploadHandler from './server-handlers/r2-storage-upload.js';
+import plannerDataHandler from './server-handlers/planner-data.js';
 import masterclassRegistrationEmailHandler from './server-handlers/masterclass-registration-email.js';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
+import { applyApiSecurityHeaders } from './server-handlers/lib/security.js';
 
 const envFilePath = ['.env.local', '.env']
   .map((fileName) => fileURLToPath(new URL(fileName, import.meta.url)))
@@ -70,17 +72,19 @@ if (!process.env.OPENAI_API_KEY) {
 }
 
 const PORT = 3001;
+const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 
 const server = http.createServer((req, res) => {
-  // Enable CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Content-Type', 'application/json');
+  const allowedOrigin = applyApiSecurityHeaders(req, res);
 
-  // Handle preflight requests
   if (req.method === 'OPTIONS') {
-    res.writeHead(200);
+    if (!allowedOrigin) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+    res.writeHead(204);
     res.end();
     return;
   }
@@ -90,11 +94,22 @@ const server = http.createServer((req, res) => {
 
   // Parse body for POST requests
   let body = '';
+  let bodySize = 0;
+  let bodyTooLarge = false;
   req.on('data', chunk => {
+    if (bodyTooLarge) return;
+    bodySize += chunk.length;
+    if (bodySize > MAX_REQUEST_BODY_BYTES) {
+      bodyTooLarge = true;
+      res.writeHead(413, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Request body is too large' }));
+      return;
+    }
     body += chunk.toString();
   });
 
   req.on('end', async () => {
+    if (bodyTooLarge) return;
     try {
       if (pathname === '/api/admin-update' && req.method === 'POST') {
         req.body = body;
@@ -105,6 +120,13 @@ const server = http.createServer((req, res) => {
       if (pathname === '/api/r2-storage-upload' && req.method === 'POST') {
         req.body = body;
         await r2StorageUploadHandler(req, res);
+        return;
+      }
+
+      if (pathname === '/api/planner-data') {
+        req.query = parsedUrl.query;
+        req.body = body;
+        await plannerDataHandler(req, res);
         return;
       }
 
@@ -388,6 +410,10 @@ server.on('error', (error) => {
   }
   process.exitCode = 1;
 });
+
+server.requestTimeout = 30_000;
+server.headersTimeout = 10_000;
+server.keepAliveTimeout = 5_000;
 
 server.listen(PORT, () => {
   console.log(`
