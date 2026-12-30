@@ -1,4 +1,6 @@
 ﻿import plannerDataHandler from '../server-handlers/planner-data.js';
+import plannerPushHandler from '../server-handlers/planner-push.js';
+import plannerRemindersHandler from '../server-handlers/planner-reminders.js';
 import adminAuthHandler from '../server-handlers/admin-auth.js';
 import adminAccessHandler from '../server-handlers/admin-access.js';
 import adminHealthHandler from '../server-handlers/admin-health.js';
@@ -40,6 +42,8 @@ import { applyApiSecurityHeaders } from '../server-handlers/lib/security.js';
 
 const handlers = {
   '/planner-data': plannerDataHandler,
+  '/planner-push': plannerPushHandler,
+  '/planner-reminders': plannerRemindersHandler,
   '/app-download': appDownloadHandler,
   '/r2-storage-upload': r2StorageUploadHandler,
   '/admin-auth': adminAuthHandler,

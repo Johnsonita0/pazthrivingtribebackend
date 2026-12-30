@@ -16,6 +16,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1151.0",
     "@supabase/supabase-js": "^2.106.2",
     "libphonenumber-js": "^1.13.12",
-    "svix": "^2.6.0"
+    "svix": "^2.6.0",
+    "web-push": "^4.0.0"
   }
 }

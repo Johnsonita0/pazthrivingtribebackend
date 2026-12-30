@@ -46,3 +46,15 @@ Configure the bucket's CORS policy with this rule (include any additional custom
 ```
 
 New admin and vendor PDF/ZIP uploads use R2; product references are stored as `r2://...` in Supabase. Existing Supabase Storage product files continue to work. R2 objects stay private and are delivered via short-lived signed URLs or server-side purchase email attachments.
+
+## Planner device reminders
+
+The planner supports opt-in Web Push reminders while the app is closed. To enable delivery:
+
+1. Generate a VAPID key pair with `npx web-push generate-vapid-keys --json`. Add its public and private keys as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the backend environment. Set `VAPID_SUBJECT` to a valid `mailto:` or HTTPS contact.
+2. Configure `CRON_SECRET` as a random secret in the backend Vercel project. Keep the same value in local backend environments when testing scheduled requests. Never expose the private VAPID key or cron secret to the frontend.
+3. Keep the existing private R2 bucket configured; opted-in device subscriptions are kept server-side there.
+4. Deploy the backend. Its 24 daily Vercel Cron schedules check each time zone hourly and send goal or milestone reminders at 9:00 AM local time on the estimated date and weekly afterward until the item is marked Achieved. The existing weekly check-in is also sent on Mondays.
+5. In PAZ Planner, sign in, open the bell menu, and choose **Enable on this device**. The browser asks for notification permission; users can turn reminders off from the same menu.
+
+On iPhone and iPad, add the planner to the Home Screen before enabling Web Push. Notification delivery also depends on the device/browser allowing background notifications.
