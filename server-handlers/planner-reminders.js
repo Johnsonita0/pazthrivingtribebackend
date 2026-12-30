@@ -78,7 +78,7 @@ async function loadUserPlannerPlans(userId) {
 function getReminderMessage(items, weeklyReminderDue, localDate) {
   if (!items.length) {
     return {
-      title: 'A moment for your growth plan',
+      title: 'Mentor Charles | PAZ Planner',
       body: 'Take a few minutes to reflect on this week and your next step.'
     };
   }
@@ -93,7 +93,7 @@ function getReminderMessage(items, weeklyReminderDue, localDate) {
     body = `${items.length} goals or milestones have reached their estimated dates. Check in and update their statuses in My Growth.`;
   }
   if (weeklyReminderDue) body += ' This is also your weekly check-in.';
-  return { title: 'Time to check in on your growth plan', body };
+  return { title: 'Mentor Charles | PAZ Planner', body };
 }
 
 export default async function handler(req, res) {

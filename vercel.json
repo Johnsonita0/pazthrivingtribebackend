@@ -33,7 +33,8 @@
     { "path": "/api/planner-reminders?hour=20", "schedule": "0 20 * * *" },
     { "path": "/api/planner-reminders?hour=21", "schedule": "0 21 * * *" },
     { "path": "/api/planner-reminders?hour=22", "schedule": "0 22 * * *" },
-    { "path": "/api/planner-reminders?hour=23", "schedule": "0 23 * * *" }
+    { "path": "/api/planner-reminders?hour=23", "schedule": "0 23 * * *" },
+    { "path": "/api/planner-step-reminders", "schedule": "* * * * *" }
   ],
   "rewrites": [
     {

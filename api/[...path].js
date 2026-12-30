@@ -1,6 +1,7 @@
 ﻿import plannerDataHandler from '../server-handlers/planner-data.js';
 import plannerPushHandler from '../server-handlers/planner-push.js';
 import plannerRemindersHandler from '../server-handlers/planner-reminders.js';
+import plannerStepRemindersHandler from '../server-handlers/planner-step-reminders.js';
 import plannerAccountWelcomeHandler from '../server-handlers/planner-account-welcome.js';
 import plannerMemoryVerseHandler from '../server-handlers/planner-memory-verse.js';
 import adminAuthHandler from '../server-handlers/admin-auth.js';
@@ -49,6 +50,7 @@ const handlers = {
   '/planner-account-welcome': plannerAccountWelcomeHandler,
   '/planner-push': plannerPushHandler,
   '/planner-reminders': plannerRemindersHandler,
+  '/planner-step-reminders': plannerStepRemindersHandler,
   '/planner-memory-verse': plannerMemoryVerseHandler,
   '/app-download': appDownloadHandler,
   '/r2-storage-upload': r2StorageUploadHandler,
