@@ -1,8 +1,11 @@
 ﻿import plannerDataHandler from '../server-handlers/planner-data.js';
 import plannerPushHandler from '../server-handlers/planner-push.js';
 import plannerRemindersHandler from '../server-handlers/planner-reminders.js';
+import plannerAccountWelcomeHandler from '../server-handlers/planner-account-welcome.js';
 import adminAuthHandler from '../server-handlers/admin-auth.js';
 import adminAccessHandler from '../server-handlers/admin-access.js';
+import adminPlannerHandler from '../server-handlers/admin-planner.js';
+import adminPlannerEmailHandler from '../server-handlers/admin-planner-email.js';
 import adminHealthHandler from '../server-handlers/admin-health.js';
 import adminUpdateHandler from '../server-handlers/admin-update.js';
 import adminCustomersHandler from '../server-handlers/admin-customers.js';
@@ -42,12 +45,15 @@ import { applyApiSecurityHeaders } from '../server-handlers/lib/security.js';
 
 const handlers = {
   '/planner-data': plannerDataHandler,
+  '/planner-account-welcome': plannerAccountWelcomeHandler,
   '/planner-push': plannerPushHandler,
   '/planner-reminders': plannerRemindersHandler,
   '/app-download': appDownloadHandler,
   '/r2-storage-upload': r2StorageUploadHandler,
   '/admin-auth': adminAuthHandler,
   '/admin-access': adminAccessHandler,
+  '/admin-planner': adminPlannerHandler,
+  '/admin-planner-email': adminPlannerEmailHandler,
   '/admin-health': adminHealthHandler,
   '/admin-update': adminUpdateHandler,
   '/admin-customers': adminCustomersHandler,

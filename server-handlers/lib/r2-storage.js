@@ -64,6 +64,31 @@ export async function uploadR2Object(key, body, contentType = 'application/octet
   }));
 }
 
+export async function uploadR2ObjectIfAbsent(key, body, contentType = 'application/octet-stream') {
+  try {
+    await getR2Client().send(new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET_NAME,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: 'no-store',
+      IfNoneMatch: '*',
+    }));
+    return true;
+  } catch (error) {
+    const status = error?.$metadata?.httpStatusCode;
+    if (
+      status === 409
+      || status === 412
+      || ['ConditionalRequestConflict', 'PreconditionFailed'].includes(error?.name)
+      || ['ConditionalRequestConflict', 'PreconditionFailed'].includes(error?.Code)
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 export async function deleteR2Object(key) {
   return getR2Client().send(new DeleteObjectCommand({
     Bucket: process.env.R2_BUCKET_NAME,

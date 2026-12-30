@@ -58,3 +58,9 @@ The planner supports opt-in Web Push reminders while the app is closed. To enabl
 5. In PAZ Planner, sign in, open the bell menu, and choose **Enable on this device**. The browser asks for notification permission; users can turn reminders off from the same menu.
 
 On iPhone and iPad, add the planner to the Home Screen before enabling Web Push. Notification delivery also depends on the device/browser allowing background notifications.
+
+## Planner welcome emails and admin monitor
+
+Planner account welcome emails are sent after a new account signs in. A separate welcome email is sent the first time a new annual plan is saved. Delivery uses `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; the backend also needs Supabase service credentials and the private R2 bucket configured for email deduplication.
+
+The admin dashboard's **Planner Monitor** requires the signed-in administrator to be listed in `ADMIN_EMAILS`, `ADMIN_USER_IDS`, or the Supabase `site_admins` table. It displays account profile details and progress summaries only; private reflections, goal text, and signature values are not returned. Sending branded private messages also uses the configured Resend email settings.

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { downloadR2Object, isR2Configured, listR2ObjectKeys, uploadR2Object } from './lib/r2-storage.js';
+import { downloadR2Object, isR2Configured, listR2ObjectKeys, uploadR2Object, uploadR2ObjectIfAbsent } from './lib/r2-storage.js';
+import { sendPlannerWelcomeEmail } from './lib/planner-welcome-email.js';
 
 const MAX_PLANNER_BYTES = 100 * 1024;
 const jsonResponse = (res, status, body) => {
@@ -28,6 +29,37 @@ function isMissingR2Object(error) {
 function validPlannerYear(value) {
   const year = Number(value);
   return Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : null;
+}
+
+async function yearWelcomeIsEligible(userPrefix, year) {
+  const stateKey = `${userPrefix}welcome-email/year-${year}-eligibility.json`;
+  try {
+    const state = JSON.parse((await downloadR2Object(stateKey)).toString('utf8'));
+    if (typeof state?.eligible !== 'boolean') throw new Error('Planner welcome email eligibility state is invalid.');
+    return state.eligible;
+  } catch (error) {
+    if (!isMissingR2Object(error)) throw error;
+  }
+
+  const plannerKey = `${userPrefix}${year}.json`;
+  let plannerExists = true;
+  try {
+    await downloadR2Object(plannerKey);
+  } catch (error) {
+    if (isMissingR2Object(error)) plannerExists = false;
+    else throw error;
+  }
+
+  const initialState = Buffer.from(JSON.stringify({
+    eligible: !plannerExists,
+    recordedAt: new Date().toISOString(),
+  }), 'utf8');
+  const created = await uploadR2ObjectIfAbsent(stateKey, initialState, 'application/json; charset=utf-8');
+  if (created) return !plannerExists;
+
+  const existingState = JSON.parse((await downloadR2Object(stateKey)).toString('utf8'));
+  if (typeof existingState?.eligible !== 'boolean') throw new Error('Planner welcome email eligibility state is invalid.');
+  return existingState.eligible;
 }
 
 export default async function handler(req, res) {
@@ -103,8 +135,28 @@ export default async function handler(req, res) {
   }
 
   try {
+    const eligibleForWelcome = await yearWelcomeIsEligible(userPrefix, year);
     await uploadR2Object(`${userPrefix}${year}.json`, Buffer.from(serializedPlanner, 'utf8'), 'application/json; charset=utf-8');
-    return jsonResponse(res, 200, { saved: true });
+
+    let welcomeEmailWarning = '';
+    if (eligibleForWelcome) {
+      try {
+        await sendPlannerWelcomeEmail({
+          user,
+          year,
+          type: 'year',
+          theme: typeof planner.theme === 'string' ? planner.theme : '',
+        });
+      } catch (error) {
+        console.error(`Planner welcome email for ${year} failed:`, error);
+        welcomeEmailWarning = 'Your plan was saved, but the welcome email could not be sent. Save your plan again to retry.';
+      }
+    }
+
+    return jsonResponse(res, 200, {
+      saved: true,
+      ...(welcomeEmailWarning ? { welcomeEmailWarning } : {}),
+    });
   } catch (error) {
     console.error('Planner R2 save failed:', error);
     return jsonResponse(res, 503, { error: 'Could not save your planner to cloud storage. Your changes are still on this screen; try again.' });
