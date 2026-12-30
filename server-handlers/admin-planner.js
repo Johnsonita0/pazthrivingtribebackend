@@ -1,5 +1,6 @@
 import { authenticateAdmin } from './lib/admin-auth.js';
 import { summarizePlannerAdminRecord } from './lib/planner-admin-summary.js';
+import { filterPlannerUsers } from './lib/planner-admin-users.js';
 import { downloadR2Object, isR2Configured, listR2ObjectKeys } from './lib/r2-storage.js';
 
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,25 +16,36 @@ function safeText(value, maxLength = 160) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
+function safeAvatarUrl(value) {
+  if (typeof value !== 'string') return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
 function authProfile(user) {
   const metadata = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {};
   return {
     userId: user.id,
     email: safeText(user.email, 254),
     displayName: safeText(metadata.full_name || metadata.name, 160) || safeText(user.email, 254),
+    avatarUrl: safeAvatarUrl(metadata.avatar_url || metadata.picture || metadata.photo_url),
     createdAt: user.created_at || null,
     lastSignInAt: user.last_sign_in_at || null,
   };
 }
 
-async function listRegisteredUsers(supabase) {
+async function listAuthUsers(supabase) {
   const users = [];
   for (let page = 1; ; page += 1) {
     if (page > 1000) throw new Error('Planner user list exceeded the supported page limit.');
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
     const batch = Array.isArray(data?.users) ? data.users : [];
-    users.push(...batch.map(authProfile));
+    users.push(...batch);
     if (batch.length < 1000) break;
   }
   return users;
@@ -45,10 +57,10 @@ function isMissingR2Object(error) {
     || error?.$metadata?.httpStatusCode === 404;
 }
 
-async function getUserPlans(user) {
+async function getUserPlans(user, objectKeys) {
   if (!isR2Configured()) throw new Error('Planner cloud storage is not configured.');
   const prefix = `personal-planners/${user.id}/`;
-  const keys = await listR2ObjectKeys(prefix);
+  const keys = objectKeys || await listR2ObjectKeys(prefix);
   const years = keys
     .map((key) => {
       const match = key.match(new RegExp(`^personal-planners/${user.id}/(\\d{4})\\.json$`));
@@ -98,7 +110,12 @@ export default async function handler(req, res) {
   const userId = String(req.query?.userId || '').trim();
   try {
     if (!userId) {
-      const users = await listRegisteredUsers(auth.supabase);
+      if (!isR2Configured()) return jsonResponse(res, 503, { error: 'Planner cloud storage is not configured.' });
+      const [authUsers, objectKeys] = await Promise.all([
+        listAuthUsers(auth.supabase),
+        listR2ObjectKeys('personal-planners/'),
+      ]);
+      const users = filterPlannerUsers(authUsers, objectKeys).map(authProfile);
       return jsonResponse(res, 200, { users, count: users.length });
     }
     if (!USER_ID_PATTERN.test(userId)) return jsonResponse(res, 400, { error: 'A valid planner account ID is required.' });
@@ -109,7 +126,11 @@ export default async function handler(req, res) {
     if (!data?.user) return jsonResponse(res, 404, { error: 'Planner account not found.' });
 
     const user = data.user;
-    const { plans, latestProfile } = await getUserPlans(user);
+    const objectKeys = await listR2ObjectKeys(`personal-planners/${user.id}/`);
+    if (!filterPlannerUsers([user], objectKeys).length) {
+      return jsonResponse(res, 404, { error: 'This account has not used the planner.' });
+    }
+    const { plans, latestProfile } = await getUserPlans(user, objectKeys);
     const profile = authProfile(user);
     return jsonResponse(res, 200, {
       user: {
