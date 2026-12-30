@@ -47,7 +47,6 @@ import r2StorageUploadHandler from './server-handlers/r2-storage-upload.js';
 import plannerDataHandler from './server-handlers/planner-data.js';
 import plannerPushHandler from './server-handlers/planner-push.js';
 import plannerRemindersHandler from './server-handlers/planner-reminders.js';
-import plannerStepRemindersHandler from './server-handlers/planner-step-reminders.js';
 import masterclassRegistrationEmailHandler from './server-handlers/masterclass-registration-email.js';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
@@ -143,13 +142,6 @@ const server = http.createServer((req, res) => {
       if (pathname === '/api/planner-reminders') {
         req.query = parsedUrl.query;
         await plannerRemindersHandler(req, res);
-        return;
-      }
-
-      if (pathname === '/api/planner-step-reminders') {
-        req.query = parsedUrl.query;
-        req.body = body;
-        await plannerStepRemindersHandler(req, res);
         return;
       }
 

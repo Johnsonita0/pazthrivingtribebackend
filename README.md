@@ -55,8 +55,7 @@ The planner supports opt-in Web Push reminders while the app is closed. To enabl
 2. Configure `CRON_SECRET` as a random secret in the backend Vercel project. Keep the same value in local backend environments when testing scheduled requests. Never expose the private VAPID key or cron secret to the frontend.
 3. Keep the existing private R2 bucket configured; opted-in device subscriptions are kept server-side there.
 4. Deploy the backend. Its 24 daily Vercel Cron schedules check each time zone hourly and send goal or milestone reminders at 9:00 AM local time on the estimated date and weekly afterward until the item is marked Achieved. The existing weekly check-in is also sent on Mondays.
-5. A separate per-minute `/api/planner-step-reminders` cron sends one Mentor Charles push reminder 10 minutes after the current unfinished step is scheduled. Saving a completed step cancels its reminder.
-6. In PAZ Planner, sign in, open the bell menu, and choose **Enable on this device**. The browser asks for notification permission; users can turn reminders off from the same menu.
+5. In PAZ Planner, sign in, open the bell menu, and choose **Enable on this device**. The browser asks for notification permission; users can turn reminders off from the same menu.
 
 On iPhone and iPad, add the planner to the Home Screen before enabling Web Push. Notification delivery also depends on the device/browser allowing background notifications.
 
@@ -64,4 +63,4 @@ On iPhone and iPad, add the planner to the Home Screen before enabling Web Push.
 
 Planner account welcome emails are sent after a new account signs in. A separate welcome email is sent the first time a new annual plan is saved. Delivery uses `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; the backend also needs Supabase service credentials and the private R2 bucket configured for email deduplication.
 
-The admin dashboard's **Planner Monitor** requires the signed-in administrator to be listed in `ADMIN_EMAILS`, `ADMIN_USER_IDS`, or the Supabase `site_admins` table. It displays account profile details and progress summaries only; private reflections, goal text, and signature values are not returned. Sending branded private messages also uses the configured Resend email settings.
+The admin dashboard's **Planner Monitor** requires the signed-in administrator to be listed in `ADMIN_EMAILS`, `ADMIN_USER_IDS`, or the Supabase `site_admins` table. Account lists include progress summaries only. Opening an individual account allows an authorized administrator or coach to review saved answers by planner section and year; credentials and notification subscriptions are never returned. Sending branded private messages also uses the configured Resend email settings.

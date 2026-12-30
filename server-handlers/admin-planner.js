@@ -1,4 +1,5 @@
 import { authenticateAdmin } from './lib/admin-auth.js';
+import { serializePlannerAdminDetails } from './lib/planner-admin-details.js';
 import { summarizePlannerAdminRecord } from './lib/planner-admin-summary.js';
 import { filterPlannerUsers, getPlannerUserAvatarUrls } from './lib/planner-admin-users.js';
 import { downloadR2Object, isR2Configured, listR2ObjectKeys } from './lib/r2-storage.js';
@@ -121,6 +122,34 @@ export default async function handler(req, res) {
     const objectKeys = await listR2ObjectKeys(`personal-planners/${user.id}/`);
     if (!filterPlannerUsers([user], objectKeys).length) {
       return jsonResponse(res, 404, { error: 'This account has not used the planner.' });
+    }
+    const requestedYear = req.query?.year;
+    if (requestedYear !== undefined) {
+      const year = Number(requestedYear);
+      if (!/^\d{4}$/.test(String(requestedYear)) || !Number.isInteger(year) || year < 1900 || year > 2100) {
+        return jsonResponse(res, 400, { error: 'A valid planner year is required.' });
+      }
+      const planKey = `personal-planners/${user.id}/${year}.json`;
+      if (!objectKeys.includes(planKey)) {
+        return jsonResponse(res, 404, { error: 'No saved planner was found for that year.' });
+      }
+      let planner;
+      try {
+        planner = JSON.parse((await downloadR2Object(planKey)).toString('utf8'));
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          console.error(`Planner record for account ${user.id} and year ${year} contains invalid JSON.`);
+          throw new Error('A saved planner record could not be read.');
+        }
+        throw error;
+      }
+      if (!planner || typeof planner !== 'object' || Array.isArray(planner)) {
+        throw new Error('A saved planner record has an invalid format.');
+      }
+      return jsonResponse(res, 200, {
+        user: authProfile(user),
+        plan: serializePlannerAdminDetails(planner, year),
+      });
     }
     const { plans, latestProfile } = await getUserPlans(user, objectKeys);
     const profile = authProfile(user);
