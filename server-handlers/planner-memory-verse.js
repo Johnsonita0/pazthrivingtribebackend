@@ -7,6 +7,12 @@ import {
 import { downloadR2Object, isR2Configured, listR2ObjectKeys, uploadR2Object } from './lib/r2-storage.js';
 
 const PREFIX = 'planner-memory-verses/';
+const DEFAULT_VERSES = {
+  2027: {
+    reference: 'Proverbs 16:3',
+    text: 'Commit thy works unto the LORD, and thy thoughts shall be established.',
+  },
+};
 
 function jsonResponse(res, status, body) {
   res.statusCode = status;
@@ -41,7 +47,10 @@ async function readVerse(year) {
       updatedAt: typeof stored.updatedAt === 'string' ? stored.updatedAt : null,
     };
   } catch (error) {
-    if (isMissingR2Object(error)) return null;
+    if (isMissingR2Object(error)) {
+      const fallback = DEFAULT_VERSES[year];
+      return fallback ? { year, ...fallback, updatedAt: null } : null;
+    }
     throw error;
   }
 }
@@ -51,7 +60,8 @@ async function listVerses() {
   const years = [...new Set(keys
     .map((key) => key.match(/^planner-memory-verses\/(\d{4})\.json$/)?.[1])
     .map(parsePlannerMemoryVerseYear)
-    .filter(Boolean))];
+    .filter(Boolean)
+    .concat(Object.keys(DEFAULT_VERSES).map(parsePlannerMemoryVerseYear).filter(Boolean)))];
   const entries = await Promise.all(years.map(async (year) => [year, await readVerse(year)]));
   return Object.fromEntries(entries.filter(([, verse]) => verse).map(([year, verse]) => [year, verse]));
 }
