@@ -1,6 +1,6 @@
 import { authenticateAdmin } from './lib/admin-auth.js';
 import { summarizePlannerAdminRecord } from './lib/planner-admin-summary.js';
-import { filterPlannerUsers } from './lib/planner-admin-users.js';
+import { filterPlannerUsers, getPlannerUserAvatarUrl } from './lib/planner-admin-users.js';
 import { downloadR2Object, isR2Configured, listR2ObjectKeys } from './lib/r2-storage.js';
 
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -16,23 +16,13 @@ function safeText(value, maxLength = 160) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
-function safeAvatarUrl(value) {
-  if (typeof value !== 'string') return '';
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.toString() : '';
-  } catch {
-    return '';
-  }
-}
-
 function authProfile(user) {
   const metadata = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {};
   return {
     userId: user.id,
     email: safeText(user.email, 254),
     displayName: safeText(metadata.full_name || metadata.name, 160) || safeText(user.email, 254),
-    avatarUrl: safeAvatarUrl(metadata.avatar_url || metadata.picture || metadata.photo_url),
+    avatarUrl: getPlannerUserAvatarUrl(user),
     createdAt: user.created_at || null,
     lastSignInAt: user.last_sign_in_at || null,
   };
