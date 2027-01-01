@@ -46,6 +46,7 @@ import appDownloadHandler from './server-handlers/app-download.js';
 import r2StorageUploadHandler from './server-handlers/r2-storage-upload.js';
 import plannerDataHandler from './server-handlers/planner-data.js';
 import plannerPushHandler from './server-handlers/planner-push.js';
+import shopPushHandler from './server-handlers/shop-push.js';
 import plannerRemindersHandler from './server-handlers/planner-reminders.js';
 import masterclassRegistrationEmailHandler from './server-handlers/masterclass-registration-email.js';
 import { fileURLToPath } from 'node:url';
@@ -136,6 +137,13 @@ const server = http.createServer((req, res) => {
         req.query = parsedUrl.query;
         req.body = body;
         await plannerPushHandler(req, res);
+        return;
+      }
+
+      if (pathname === '/api/shop-push') {
+        req.query = parsedUrl.query;
+        req.body = body;
+        await shopPushHandler(req, res);
         return;
       }
 

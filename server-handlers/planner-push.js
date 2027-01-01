@@ -2,33 +2,13 @@ import {
   createPlannerAdminClient,
   getPlannerUser,
   getPlannerPushObjectKey,
+  isValidPushEndpoint,
   isMissingPlannerPushObject,
   getPlannerVapidConfiguration,
   parsePlannerBody,
   sendPlannerJson
 } from './lib/planner-notifications.js';
 import { deleteR2Object, downloadR2Object, isR2Configured, uploadR2Object } from './lib/r2-storage.js';
-
-function validEndpoint(value) {
-  if (typeof value !== 'string' || value.length > 2048) return false;
-  try {
-    const endpoint = new URL(value);
-    const host = endpoint.hostname.toLowerCase();
-    const supportedPushService = host === 'fcm.googleapis.com'
-      || host === 'updates.push.services.mozilla.com'
-      || host.endsWith('.push.services.mozilla.com')
-      || host === 'web.push.apple.com'
-      || host === 'notify.windows.com'
-      || host.endsWith('.notify.windows.com');
-    return endpoint.protocol === 'https:'
-      && !endpoint.username
-      && !endpoint.password
-      && (!endpoint.port || endpoint.port === '443')
-      && supportedPushService;
-  } catch {
-    return false;
-  }
-}
 
 function validTimezone(value) {
   if (typeof value !== 'string' || value.length > 100) return false;
@@ -56,7 +36,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const endpoint = req.query?.endpoint;
-      if (endpoint !== undefined && !validEndpoint(endpoint)) {
+      if (endpoint !== undefined && !isValidPushEndpoint(endpoint)) {
         return sendPlannerJson(res, 400, { error: 'The device notification endpoint is invalid.' });
       }
       let subscribed = false;
@@ -77,7 +57,7 @@ export default async function handler(req, res) {
 
     const body = parsePlannerBody(req.body);
     const endpoint = req.method === 'POST' ? body?.subscription?.endpoint : body?.endpoint;
-    if (!validEndpoint(endpoint)) {
+    if (!isValidPushEndpoint(endpoint)) {
       return sendPlannerJson(res, 400, { error: 'A valid device notification endpoint is required.' });
     }
 

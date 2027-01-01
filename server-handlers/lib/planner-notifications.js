@@ -13,8 +13,33 @@ export function createPlannerAdminClient() {
 }
 
 export function getPlannerPushObjectKey(userId, endpoint) {
+  return getPushObjectKey(PLANNER_PUSH_PREFIX, userId, endpoint);
+}
+
+export function getPushObjectKey(prefix, userId, endpoint) {
   const endpointHash = createHash('sha256').update(endpoint).digest('hex');
-  return `${PLANNER_PUSH_PREFIX}${userId}/${endpointHash}.json`;
+  return `${prefix}${userId}/${endpointHash}.json`;
+}
+
+export function isValidPushEndpoint(value) {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  try {
+    const endpoint = new URL(value);
+    const host = endpoint.hostname.toLowerCase();
+    const supportedPushService = host === 'fcm.googleapis.com'
+      || host === 'updates.push.services.mozilla.com'
+      || host.endsWith('.push.services.mozilla.com')
+      || host === 'web.push.apple.com'
+      || host === 'notify.windows.com'
+      || host.endsWith('.notify.windows.com');
+    return endpoint.protocol === 'https:'
+      && !endpoint.username
+      && !endpoint.password
+      && (!endpoint.port || endpoint.port === '443')
+      && supportedPushService;
+  } catch {
+    return false;
+  }
 }
 
 export function isMissingPlannerPushObject(error) {
@@ -27,7 +52,7 @@ export function getPlannerVapidConfiguration() {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) {
-    throw new Error('Planner device notifications are not configured.');
+    throw new Error('Device notifications are not configured.');
   }
   return {
     publicKey,

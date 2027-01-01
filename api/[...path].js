@@ -1,6 +1,7 @@
 ﻿import plannerDataHandler from '../server-handlers/planner-data.js';
 import plannerPushHandler from '../server-handlers/planner-push.js';
 import plannerRemindersHandler from '../server-handlers/planner-reminders.js';
+import shopPushHandler from '../server-handlers/shop-push.js';
 import plannerAccountWelcomeHandler from '../server-handlers/planner-account-welcome.js';
 import plannerMemoryVerseHandler from '../server-handlers/planner-memory-verse.js';
 import adminAuthHandler from '../server-handlers/admin-auth.js';
@@ -48,6 +49,7 @@ const handlers = {
   '/planner-data': plannerDataHandler,
   '/planner-account-welcome': plannerAccountWelcomeHandler,
   '/planner-push': plannerPushHandler,
+  '/shop-push': shopPushHandler,
   '/planner-reminders': plannerRemindersHandler,
   '/planner-memory-verse': plannerMemoryVerseHandler,
   '/app-download': appDownloadHandler,
