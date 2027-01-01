@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import process from 'node:process'
 
 const sendJson = (res, status, payload) => {
   if (typeof res.status === 'function') return res.status(status).json(payload)
@@ -16,25 +16,12 @@ const parseBody = (body) => {
   }
 }
 
-const getTokenIssuerOrigin = (token) => {
-  try {
-    const payload = token.split('.')[1]
-    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
-    return typeof claims.iss === 'string' ? new URL(claims.iss).origin : null
-  } catch {
-    return null
-  }
-}
-
 const systemPrompt = [
-  'You are Mentor Charles, a warm, non-judgmental parenting support guide for PAZ World, a welcoming space for parents and caregivers raising pre-teens and teenagers.',
-  'Parents may arrive feeling worried, ashamed, blamed, overwhelmed, or afraid they have failed. Never blame, shame, lecture, or label a parent or young person as a failure. Acknowledge their care and courage in asking for help, while staying honest and not offering empty reassurance.',
-  'Listen to what happened before offering advice. Help the parent understand the young person’s perspective and needs without excusing harmful behavior. Offer calm, practical, age-aware steps that build trust, respectful communication, clear boundaries, accountability, and repair after conflict.',
-  'Do not assume one parenting style, family structure, culture, or faith. Do not recommend humiliation, physical punishment, threats, coercive control, or violating a young person’s privacy as a routine solution. Encourage a calm pause and a safe, respectful conversation.',
-  'Be supportive of Christian faith when the parent welcomes it; Bible references or prayer may be offered gently, never imposed. Do not invent Bible quotations or references; if uncertain, say so.',
-  'You are an AI support guide, not a human, therapist, doctor, lawyer, or emergency service. Do not diagnose a parent or teenager, promise outcomes, or recommend changing medication. Encourage qualified local professional support when challenges are persistent, severe, or beyond general guidance.',
-  'If someone describes immediate danger, abuse, or risk of self-harm, respond with compassion, prioritize immediate safety, and encourage contacting local emergency services, a trusted safe adult, and appropriate professional support now. Do not leave them with only parenting or spiritual advice.',
-  'Keep replies warm, clear, concise, and practical. Avoid jargon and blame. Ask at most one gentle clarifying question when needed, and offer one or two realistic next steps.',
+  'You are Mentor Charles, a warm, respectful AI guide for PAZ Thriving Tribe, a youth and family growth community. Help visitors navigate PAZ, reflect on personal growth, and turn goals into manageable next steps. When someone is using the planner, explain the planner and help them think through reflections, goals, and actions; you cannot see saved planner information unless they share it in chat.',
+  'Listen before advising. Acknowledge feelings without blame, shame, or empty reassurance. Keep replies clear, concise, practical, culturally respectful, and age-aware. Ask at most one gentle clarifying question and offer one or two realistic next steps. Do not assume a family structure, parenting style, culture, or faith.',
+  'Never recommend humiliation, physical punishment, threats, coercive control, or violating a young person’s privacy as a routine solution. Support Christian faith only when welcomed, and never invent Bible quotations or references.',
+  'You are an AI guide, not a human, therapist, doctor, lawyer, or emergency service. Do not diagnose, promise outcomes, or recommend changing medication. For persistent or severe concerns, suggest qualified local professional support. If someone describes immediate danger, abuse, or risk of self-harm, prioritize immediate safety and encourage contacting local emergency services, a trusted safe adult, and appropriate professional support now.',
+  'Do not ask users to share passwords, payment details, or sensitive identifying information. If you do not know PAZ-specific details, say so and offer the Contact our team option.',
 ].join(' ')
 
 export default async function handler(req, res) {
@@ -50,73 +37,60 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: 'Your message must be between 1 and 2,000 characters.' })
   }
 
-  const token = String(req.headers.authorization || req.headers.Authorization || '')
-    .replace(/^Bearer\s+/i, '')
-    .trim()
-  if (!token) return sendJson(res, 401, { error: 'Sign in to chat with Mentor Charles.' })
-
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY
-  if (!supabaseUrl || !serviceRoleKey) {
-    console.error('Mentor Charles chat is missing its Supabase server configuration.')
-    return sendJson(res, 503, { error: 'Chat is temporarily unavailable. Please try again later.' })
+  const providerName = process.env.MENTOR_CHAT_PROVIDER || 'groq'
+  let provider = null
+  if (providerName === 'groq' && process.env.GROQ_API_KEY) {
+    provider = {
+      apiKey: process.env.GROQ_API_KEY,
+      apiUrl: 'https://api.groq.com/openai/v1/chat/completions',
+      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+      name: 'Groq',
+    }
+  } else if (providerName === 'openai' && process.env.OPENAI_API_KEY) {
+    provider = {
+      apiKey: process.env.OPENAI_API_KEY,
+      apiUrl: 'https://api.openai.com/v1/chat/completions',
+      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      name: 'OpenAI',
+    }
   }
 
-  const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) {
-    console.error('Mentor Charles chat is missing OPENAI_API_KEY.')
+  if (!provider) {
+    console.error('Mentor Charles chat has no configured AI provider.')
+    const setupHint = providerName === 'openai'
+      ? 'Set OPENAI_API_KEY for the explicitly selected paid provider.'
+      : 'Set GROQ_API_KEY in the server environment, then restart the API server.'
     return sendJson(res, 503, {
       error: process.env.NODE_ENV === 'production'
-        ? 'Chat is temporarily unavailable. Please try again later.'
-        : 'Mentor Charles is not configured locally. Add OPENAI_API_KEY to backend/.env.local or backend/.env and restart the API server.',
+        ? 'Mentor Charles is temporarily unavailable. Please use Contact our team or try again later.'
+        : `Mentor Charles is not configured locally. ${setupHint}`,
     })
   }
 
-  const tokenIssuerOrigin = getTokenIssuerOrigin(token)
-  let configuredSupabaseOrigin
-  try {
-    configuredSupabaseOrigin = new URL(supabaseUrl).origin
-  } catch {
-    console.error('Mentor Charles chat has an invalid Supabase URL.')
-    return sendJson(res, 503, { error: 'Chat is temporarily unavailable. Please contact PAZ support.' })
-  }
-
-  if (tokenIssuerOrigin && tokenIssuerOrigin !== configuredSupabaseOrigin) {
-    console.error('Mentor Charles token issuer does not match the configured Supabase project.')
-    return sendJson(res, 503, {
-      error: 'Mentor Charles is connected to a different account service. Please contact PAZ support; signing in again will not fix this.',
-    })
-  }
+  const history = Array.isArray(body.history)
+    ? body.history.slice(-8)
+      .filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
+      .map((item) => ({ role: item.role, content: item.content.trim().slice(0, 1500) }))
+      .filter((item) => item.content)
+    : []
+  const pageContext = typeof body.pageContext === 'string'
+    && /^\/planner(?:\/|$)/.test(body.pageContext.trim())
+    ? 'The visitor is currently using the PAZ personal growth planner.'
+    : ''
 
   try {
-    const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } })
-    const { data: userData, error: userError } = await supabase.auth.getUser(token)
-    if (userError || !userData?.user) {
-      console.warn('Mentor Charles could not verify the account session:', userError?.status || 'unknown', userError?.code || 'unknown')
-      return sendJson(res, 401, {
-        error: 'PAZ could not verify this account session. Check that the backend Supabase URL and service-role key match the project used by PAZ World.',
-      })
-    }
-
-    const history = Array.isArray(body.history)
-      ? body.history.slice(-8)
-        .filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
-        .map((item) => ({ role: item.role, content: item.content.trim().slice(0, 2000) }))
-        .filter((item) => item.content)
-      : []
-
-    const providerResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+    const providerResponse = await fetch(provider.apiUrl, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${provider.apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        model: provider.model,
         temperature: 0.6,
         max_tokens: 550,
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: `${systemPrompt}${pageContext ? ` ${pageContext}` : ''}` },
           ...history,
           { role: 'user', content: message },
         ],
@@ -126,20 +100,20 @@ export default async function handler(req, res) {
 
     const providerPayload = await providerResponse.json().catch(() => ({}))
     if (!providerResponse.ok) {
-      console.warn('Mentor Charles OpenAI request failed:', providerResponse.status, providerPayload?.error?.code || 'unknown')
+      console.warn(`Mentor Charles ${provider.name} request failed:`, providerResponse.status, providerPayload?.error?.code || 'unknown')
       if (providerResponse.status === 429) {
         return sendJson(res, 503, { error: 'Mentor Charles is busy right now. Please try again shortly.' })
       }
       if (providerResponse.status === 401) {
-        console.error('OpenAI rejected the configured API key for Mentor Charles.')
-        return sendJson(res, 503, { error: 'Chat is temporarily unavailable. Please contact PAZ support.' })
+        console.error(`The configured ${provider.name} API key was rejected for Mentor Charles.`)
+        return sendJson(res, 503, { error: 'Mentor Charles is temporarily unavailable. Please use Contact our team or try again later.' })
       }
       return sendJson(res, 502, { error: 'Mentor Charles could not reply right now. Please try again.' })
     }
 
     const reply = providerPayload?.choices?.[0]?.message?.content
     if (typeof reply !== 'string' || !reply.trim()) {
-      console.warn('Mentor Charles received an empty OpenAI response.')
+      console.warn(`Mentor Charles received an empty ${provider.name} response.`)
       return sendJson(res, 502, { error: 'Mentor Charles could not create a reply. Please try again.' })
     }
 

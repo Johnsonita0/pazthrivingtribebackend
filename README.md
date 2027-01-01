@@ -4,7 +4,7 @@ Vercel API backend for the PAZ Thriving Tribe frontend. The `api/` directory con
 
 ## Local development
 
-Use Node.js 20.12 or newer. The local API loads `backend/.env.local` when present, otherwise `backend/.env`, and prints a warning if `OPENAI_API_KEY` is unavailable to the server process.
+Use Node.js 20.12 or newer. The local API loads `backend/.env.local` when present, otherwise `backend/.env`.
 
 1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env.local` (or `.env`) and configure the required values.
@@ -21,7 +21,7 @@ After deploying, configure the frontend to send its `/api` requests to this proj
 
 ## Mentor Charles AI chat
 
-Set `OPENAI_API_KEY` in the backend environment and in the backend Vercel project's Environment Variables to enable Mentor Charles replies. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. Keep the OpenAI key on the backend; do not add it to frontend environment variables. Mentor Charles verifies signed-in users using the backend `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, the same server credentials used by other protected backend routes. These must belong to the Supabase project used by the frontend's `VITE_SUPABASE_URL`. Conversation history is kept only in the active browser session.
+Mentor Charles is available site-wide, including the planner. Groq's hosted open model is the default; set `GROQ_API_KEY` in the local backend environment and in each deployed project that serves `/api/mentor-chat`. `GROQ_MODEL` is optional and defaults to `llama-3.3-70b-versatile`. To deliberately use the paid OpenAI provider instead, set `MENTOR_CHAT_PROVIDER=openai` and configure `OPENAI_API_KEY`; OpenAI is never selected automatically. Keep provider keys on the server; do not add them to frontend environment variables. The public chat API should be protected with platform-level rate limits (for example, Vercel Firewall). Conversation history is kept only in the active browser session.
 
 ## Cloudflare R2 product files
 
