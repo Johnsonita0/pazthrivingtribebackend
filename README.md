@@ -17,7 +17,13 @@ The frontend's Vite development server proxies `/api` requests to this local API
 
 Import this repository as a separate Vercel project with the project root set to the repository root. Vercel detects the functions in `api/`; no build command is required. Add the variables from `.env.example` to the Vercel project's Environment Variables. Keep `SUPABASE_SERVICE_ROLE_KEY`, payment secrets, webhook secrets, and email provider keys in the backend project only.
 
-After deploying, configure the frontend to send its `/api` requests to this project's domain. The API enables cross-origin requests so the frontend and backend can be deployed separately.
+After deploying, configure the frontend to send its `/api` requests to this project's domain. Cross-origin API access is limited to the production site and local Vite origins by default. Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact frontend origins if you use additional domains; do not use `*`.
+
+The `/api/admin-auth` provisioning endpoint is disabled unless `ADMIN_PROVISIONING_SECRET` is configured with at least 32 random bytes, and the target account email is listed in `ADMIN_EMAILS`. Keep this secret in the backend environment only and send it as the `x-admin-provisioning-secret` request header. Do not configure it in a `VITE_` variable.
+
+Use only `SUPABASE_SERVICE_ROLE_KEY` for server-side privileged access. Never name a service-role key with a `VITE_` or `EXPO_PUBLIC_` prefix. Supabase Auth owns password storage and hashing; application code must not store plaintext passwords or create a parallel password table.
+
+Configure platform-level rate limits for public authentication and notification endpoints in Vercel Firewall (or an equivalent edge/WAF service). Do not rely on in-memory limits in serverless functions, because function instances do not share state. Supabase Auth rate limits should also remain enabled.
 
 ## Mentor Charles AI chat
 

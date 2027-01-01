@@ -50,7 +50,7 @@ async function readAllPages(createQuery) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const body = parseBody(req.body);
   if (body.website) return json(res, 200, { ok: true });
   if (!url || !key || (!['read', 'list-account'].includes(body.action) && !process.env.RESEND_API_KEY)) {

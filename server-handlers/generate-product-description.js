@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   if (!token) return sendJson(res, 401, { error: 'Sign in to generate a product description.' });
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) return sendJson(res, 500, { error: 'Product writing is not configured on the server.' });
 
   const title = String(body.title || '').trim();

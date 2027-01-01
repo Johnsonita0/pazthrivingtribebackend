@@ -64,7 +64,7 @@ export default async function handler(req, res) {
   const requestedSlug = slugify(req.query?.slug || req.query?.product || '');
   let product = null;
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (supabaseUrl && serviceRoleKey && requestedSlug) {
     const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });

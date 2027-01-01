@@ -11,12 +11,12 @@ import { createR2DownloadUrl } from './lib/r2-storage.js'
 
 const getEnv = () => ({
   supabaseUrl: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
-  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY,
-  adminEmails: (process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || 'pazthrivingtribe@gmail.com')
+  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
     .map(s => s.trim().toLowerCase())
     .filter(Boolean),
-  adminUserIds: (process.env.ADMIN_USER_IDS || process.env.VITE_ADMIN_USER_IDS || '44787dbc-03ba-475e-9d5c-86ba765d5b0a')
+  adminUserIds: (process.env.ADMIN_USER_IDS || '')
     .split(',')
     .map(s => s.trim())
     .filter(Boolean)
@@ -25,6 +25,7 @@ const getEnv = () => ({
 const jsonResponse = (res, status, body) => {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'no-store')
   res.end(JSON.stringify(body))
 }
 

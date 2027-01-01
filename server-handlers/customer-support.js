@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   const message = String(req.body?.message || '').trim().slice(0, 4000);
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !subject || !message) return json(res, 400, { error: 'Name, valid email, subject, and message are required.' });
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key || !process.env.RESEND_API_KEY) return json(res, 500, { error: 'Support notifications are not configured.' });
   try {
     const supabase = createClient(url, key);

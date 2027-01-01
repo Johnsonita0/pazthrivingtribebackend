@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   const authToken = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!authToken) return json(res, 401, { error: 'Sign in to access product conversations.' });
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key || !process.env.RESEND_API_KEY) return json(res, 500, { error: 'Vendor product chat is not configured.' });
 
   try {

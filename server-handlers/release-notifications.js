@@ -121,7 +121,7 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey || !env.RESEND_API_KEY) {
     return sendJson(res, 500, { error: 'Release email delivery is not configured.' });
   }

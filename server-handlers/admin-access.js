@@ -2,12 +2,12 @@ import { createClient } from '@supabase/supabase-js'
 
 const getEnv = () => ({
   supabaseUrl: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
-  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY,
-  adminEmails: (process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || 'pazthrivingtribe@gmail.com')
+  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  adminEmails: (process.env.ADMIN_EMAILS || '')
     .split(',')
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean),
-  adminUserIds: (process.env.ADMIN_USER_IDS || process.env.VITE_ADMIN_USER_IDS || '44787dbc-03ba-475e-9d5c-86ba765d5b0a')
+  adminUserIds: (process.env.ADMIN_USER_IDS || '')
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean),
@@ -16,6 +16,7 @@ const getEnv = () => ({
 const jsonResponse = (res, status, body) => {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'no-store')
   res.end(JSON.stringify(body))
 }
 
@@ -30,7 +31,7 @@ export default async function handler(req, res) {
   if (!token) return jsonResponse(res, 401, { isAdmin: false, error: 'Missing access token' })
 
   try {
-    const supabase = createClient(supabaseUrl, serviceRoleKey)
+    const supabase = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } })
     const { data, error } = await supabase.auth.getUser(token)
     if (error || !data?.user) return jsonResponse(res, 401, { isAdmin: false, error: 'Invalid or expired access token' })
 
@@ -47,6 +48,7 @@ export default async function handler(req, res) {
 
     return jsonResponse(res, 200, { isAdmin })
   } catch (error) {
-    return jsonResponse(res, 500, { isAdmin: false, error: error?.message || 'Admin access check failed' })
+    console.error('Admin access check failed:', error)
+    return jsonResponse(res, 500, { isAdmin: false, error: 'Admin access check failed' })
   }
 }

@@ -21,7 +21,7 @@ export function getReplyToAddress(token) {
 }
 
 function tokenEncryptionKey() {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) throw new Error('Product chat token encryption is not configured.');
   return createHash('sha256').update(serviceKey).digest();
 }

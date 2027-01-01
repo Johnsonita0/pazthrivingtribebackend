@@ -20,7 +20,7 @@ export default async function handler(req, res) {
   if (!author || !text) return json(res, 400, { error: 'Name and testimonial are required.' });
 
   const url = globalThis.process?.env?.SUPABASE_URL || globalThis.process?.env?.VITE_SUPABASE_URL;
-  const key = globalThis.process?.env?.SUPABASE_SERVICE_ROLE_KEY || globalThis.process?.env?.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const key = globalThis.process?.env?.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key || !globalThis.process?.env?.RESEND_API_KEY) return json(res, 500, { error: 'Testimonial notifications are not configured.' });
 
   try {

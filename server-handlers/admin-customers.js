@@ -6,16 +6,17 @@ const profileColumns = 'id,email,first_name,last_name,full_name,phone,avatar_url
 function jsonResponse(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
 }
 
 function getEnv() {
   return {
     supabaseUrl: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY,
-    adminEmails: (process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || 'pazthrivingtribe@gmail.com')
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    adminEmails: (process.env.ADMIN_EMAILS || '')
       .split(',').map((value) => value.trim().toLowerCase()).filter(Boolean),
-    adminUserIds: (process.env.ADMIN_USER_IDS || process.env.VITE_ADMIN_USER_IDS || '44787dbc-03ba-475e-9d5c-86ba765d5b0a')
+    adminUserIds: (process.env.ADMIN_USER_IDS || '')
       .split(',').map((value) => value.trim()).filter(Boolean)
   };
 }

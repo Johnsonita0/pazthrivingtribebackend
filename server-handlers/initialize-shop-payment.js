@@ -45,7 +45,7 @@ export default async function handler(req, res) {
 
   const env = globalThis.process?.env || {};
   const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
   const paystackSecret = env.PAYSTACK_SECRET_KEY || env.PAYSTACK_SECRET;
   if (!supabaseUrl || !serviceRoleKey || !paystackSecret) {
     return sendJson(res, 500, { error: 'Secure checkout is not configured on the server.' });

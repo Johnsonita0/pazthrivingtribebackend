@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { sendResendEmail } from './lib/resend.js';
 import { buildPazEmailTemplate } from './lib/paz-email-template.js';
 
@@ -19,25 +20,16 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-function getAdminEmails() {
-  const configuredEmails = [
-    process.env.ADMIN_EMAILS,
-    process.env.VITE_ADMIN_EMAILS,
-    'pazthrivingtribe@gmail.com'
-  ]
-    .flatMap((value) => String(value || '').split(',').map((email) => email.trim()))
-    .filter(Boolean)
-    .map((email) => email.toLowerCase());
-
-  return [...new Set(configuredEmails)];
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version');
-
   if (req.method === 'OPTIONS') {
     return sendJson(res, 200, { ok: true });
   }
@@ -47,47 +39,58 @@ export default async function handler(req, res) {
   }
 
   const body = req.body || {};
-  const { email, service, timestamp, message, productMessage, customMessage, attachmentName, customerName, orderNumber, itemSummary, productFileUrl, fileUrl, productName, itemName, paymentReference, reference } = body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return sendJson(res, 400, { error: 'Invalid request body' });
+  }
+  const allowedFields = new Set(['email', 'service', 'timestamp']);
+  if (Object.keys(body).some((field) => !allowedFields.has(field))) {
+    return sendJson(res, 400, { error: 'Unsupported notification request' });
+  }
+  const { email, service, message, productMessage, customMessage, attachmentName, customerName, orderNumber, itemSummary, productFileUrl, fileUrl, productName, itemName, paymentReference, reference } = body;
   const rawAttachments = Array.isArray(body?.attachments)
     ? body.attachments
     : Array.isArray(body?.productAttachments)
       ? body.productAttachments
       : [];
 
-  if (!email || !service) {
+  if (typeof email !== 'string' || typeof service !== 'string') {
     return sendJson(res, 400, { error: 'Missing required fields' });
   }
 
   try {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    const emailRegex = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanService = service.trim();
+    if (cleanEmail.length > 254 || !emailRegex.test(cleanEmail)) {
       return sendJson(res, 400, { error: 'Invalid email address' });
     }
-
-    const cleanEmail = String(email).trim().toLowerCase();
+    if (!cleanService || cleanService.length > 120 || /[\r\n]/.test(cleanService) || /\b(order|purchase|checkout|shop)\b/i.test(cleanService) || cleanService.toLowerCase().includes('delivery')) {
+      return sendJson(res, 400, { error: 'Invalid notification request' });
+    }
 
     const supabaseUrl = process.env.VITE_SUPABASE_URL;
     const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
 
-    if (supabaseUrl && supabaseAnonKey) {
-      try {
-        await fetch(`${supabaseUrl}/rest/v1/service_notifications`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: supabaseAnonKey,
-            Authorization: `Bearer ${supabaseAnonKey}`
-          },
-          body: JSON.stringify({
-            email: cleanEmail,
-            service,
-            status: 'active',
-            created_at: timestamp || new Date().toISOString()
-          })
-        });
-      } catch (dbError) {
-        console.log('Note: Could not store email in database, continuing with notification');
-      }
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return sendJson(res, 503, { error: 'Notification service is not configured' });
+    }
+    const subscriptionResponse = await fetch(`${supabaseUrl}/rest/v1/service_notifications`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`
+      },
+      body: JSON.stringify({
+        email: cleanEmail,
+        service: cleanService,
+        status: 'active',
+        created_at: new Date().toISOString()
+      })
+    });
+    if (!subscriptionResponse.ok) {
+      console.error('Notification subscription storage failed with HTTP status:', subscriptionResponse.status);
+      return sendJson(res, 503, { error: 'Could not save your notification request' });
     }
 
     const deliveryMessage = (productMessage || customMessage || message || '').toString().trim();
@@ -96,26 +99,22 @@ export default async function handler(req, res) {
     const orderProductDownloadUrl = [productFileUrl, fileUrl, body?.downloadUrl, body?.productUrl].find((value) => isRealProductDownloadUrl(value)) || '';
     const resolvedProductName = (productName || itemName || 'your product').toString().trim() || 'your product';
     const resolvedAttachmentName = String(attachmentName || resolvedProductName || 'product-file.pdf').trim() || 'product-file.pdf';
-    const hasCompletedOrderSignal = Boolean(orderNumber) || /order|purchase|checkout|shop/i.test(String(service || ''));
-    const adminRecipients = getAdminEmails();
+    const hasCompletedOrderSignal = false;
+    const adminRecipients = [];
     const customerRecipients = Array.from(new Set([cleanEmail].filter(Boolean)));
     const productAttachmentFilename = resolvedAttachmentName.includes('.') ? resolvedAttachmentName : `${resolvedProductName.replace(/\s+/g, '-').toLowerCase()}.pdf`;
-    const orderReceiptSubject = orderNumber ? `Your PAZ order has been received — #${orderNumber}` : 'Your PAZ order has been received';
-    const productReadySubject = orderNumber ? `Your PAZ product is ready to download — #${orderNumber}` : 'Your PAZ product is ready to download';
-    const orderNotificationSubject = orderNumber ? `PAZ payment confirmation required — #${orderNumber}` : 'PAZ payment confirmation required';
+    const orderReceiptSubject = 'You are on the PAZ notification list';
+    const productReadySubject = orderReceiptSubject;
+    const orderNotificationSubject = orderReceiptSubject;
+    const subjectLine = orderReceiptSubject;
 
     const customerReceiptHTML = buildPazEmailTemplate({
       title: orderReceiptSubject,
       eyebrow: 'Order update',
       intro: `Hi ${resolvedCustomerName},`,
-      accentText: deliveryMessage || 'Your order has been received successfully.',
+      accentText: `Thanks for asking to be notified about ${escapeHtml(cleanService)}.`,
       bodyHtml: `
-        <p><strong>We’ve received your order.</strong></p>
-        <p>${(deliveryMessage || 'Thank you for choosing PAZ Thriving Tribe.').replace(/\n/g, '<br>')}</p>
-        ${itemList || '<p><strong>Order status:</strong> Your order is pending confirmation by our admin team.</p>'}
-        ${orderNumber ? `<p><strong>Order number:</strong> ${orderNumber}</p>` : ''}
-        <p><strong>Next step:</strong> Once payment is confirmed by our admin team, we will send your product download email with the file attached.</p>
-        <p><strong>Customer email:</strong> ${cleanEmail}</p>
+        <p>We’ll email you when ${escapeHtml(cleanService)} becomes available.</p>
       `,
       productDownloadUrl: '',
       productName: resolvedProductName,
@@ -123,7 +122,7 @@ export default async function handler(req, res) {
       ctaUrl: `${process.env.VITE_APP_URL || 'https://pazthrivingtribe.org'}/book-session`,
       secondaryCtaLabel: 'Apply for a session',
       secondaryCtaUrl: `${process.env.VITE_APP_URL || 'https://pazthrivingtribe.org'}/teens_reg`,
-      footerNote: 'Thank you for shopping with PAZ Thriving Tribe.'
+      footerNote: 'You requested an availability notification from PAZ Thriving Tribe.'
     });
 
     const productReadyEmailHTML = buildPazEmailTemplate({
@@ -138,7 +137,7 @@ export default async function handler(req, res) {
         ${orderNumber ? `<p><strong>Order number:</strong> ${orderNumber}</p>` : ''}
         ${orderProductDownloadUrl ? `<p><strong>Download link:</strong> <a href="${orderProductDownloadUrl}" style="color:#123d35;font-weight:700;">Open product file</a></p>` : ''}
         ${resolvedAttachmentName ? `<p><strong>Product file:</strong> ${resolvedAttachmentName}</p>` : ''}
-        <p><strong>Customer email:</strong> ${cleanEmail}</p>
+        <p><strong>Customer email:</strong> ${escapeHtml(cleanEmail)}</p>
       `,
       productDownloadUrl: orderProductDownloadUrl,
       productName: resolvedProductName,
@@ -160,7 +159,7 @@ export default async function handler(req, res) {
         ${itemList || '<p><strong>Order status:</strong> Customer order has been created and is awaiting admin review.</p>'}
         ${orderNumber ? `<p><strong>Order number:</strong> ${orderNumber}</p>` : ''}
         <p><strong>Customer name:</strong> ${resolvedCustomerName}</p>
-        <p><strong>Customer email:</strong> ${cleanEmail}</p>
+        <p><strong>Customer email:</strong> ${escapeHtml(cleanEmail)}</p>
         <p><strong>Action required:</strong> Please confirm payment in the dashboard, then send the product delivery email with the downloadable file attached.</p>
       `,
       productDownloadUrl: '',
@@ -237,7 +236,7 @@ export default async function handler(req, res) {
         to: cleanEmail,
         subject: orderReceiptSubject,
         html: customerReceiptHTML,
-        text: `PAZ Thriving Tribe\n\n${deliveryMessage || 'Thank you for choosing PAZ Thriving Tribe.'}`,
+        text: `PAZ Thriving Tribe\n\nWe'll email you when ${cleanService} becomes available.`,
         from: process.env.RESEND_FROM_EMAIL || 'notifications@pazthrivingtribe.org',
         attachments
       });
@@ -251,16 +250,16 @@ export default async function handler(req, res) {
       message: 'Thank you for subscribing! Check your email for confirmation.',
       data: {
         email: cleanEmail,
-        service,
+        service: cleanService,
         subject: subjectLine,
-        subscribedAt: timestamp || new Date().toISOString()
+        subscribedAt: new Date().toISOString()
       }
     });
   } catch (error) {
     console.error('Error processing notification:', error);
     return sendJson(res, 500, {
       error: 'The product email could not be sent.',
-      details: error.message
+      message: 'Please try again later.'
     });
   }
 }

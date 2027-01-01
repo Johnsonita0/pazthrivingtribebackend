@@ -19,7 +19,7 @@ function parseBody(body) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return jsonResponse(res, 405, { error: 'Method not allowed' });
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) return jsonResponse(res, 500, { error: 'Server is not configured for customer notifications.' });
 
   const token = String(req.headers.authorization || req.headers['x-access-token'] || '').replace(/^Bearer\s+/i, '');

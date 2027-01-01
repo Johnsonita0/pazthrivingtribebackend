@@ -19,7 +19,7 @@ export default async function handler(req, res) {
   if (!isR2Configured()) return jsonResponse(res, 503, { error: 'Product file storage is not configured yet.' });
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) return jsonResponse(res, 503, { error: 'Authentication service is not configured.' });
 
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -51,9 +51,9 @@ export default async function handler(req, res) {
   const contentType = extension === 'pdf' ? 'application/pdf' : 'application/zip';
 
   let isAdmin = false;
-  const adminEmails = String(process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || 'pazthrivingtribe@gmail.com')
+  const adminEmails = String(process.env.ADMIN_EMAILS || '')
     .split(',').map((email) => email.trim().toLowerCase()).filter(Boolean);
-  const adminUserIds = String(process.env.ADMIN_USER_IDS || process.env.VITE_ADMIN_USER_IDS || '44787dbc-03ba-475e-9d5c-86ba765d5b0a')
+  const adminUserIds = String(process.env.ADMIN_USER_IDS || '')
     .split(',').map((id) => id.trim()).filter(Boolean);
   const normalizedEmail = String(user.email || '').toLowerCase();
   if (adminEmails.includes(normalizedEmail) || adminUserIds.includes(user.id)) isAdmin = true;

@@ -15,7 +15,7 @@ export default async function handler(req, res) {
   const isChangeRequest = requestBody.event === 'change_requested';
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!token) return json(res, 401, { error: 'Your vendor session has expired. Please sign in again.' });
   if (!supabaseUrl || !serviceRoleKey || !process.env.RESEND_API_KEY) {
