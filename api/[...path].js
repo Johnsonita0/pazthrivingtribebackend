@@ -12,6 +12,7 @@ import adminHealthHandler from '../server-handlers/admin-health.js';
 import adminUpdateHandler from '../server-handlers/admin-update.js';
 import adminCustomersHandler from '../server-handlers/admin-customers.js';
 import customerNotificationsHandler from '../server-handlers/customer-notifications.js';
+import deviceLockHandler from '../server-handlers/device-lock.js';
 import completeShopPaymentHandler from '../server-handlers/complete-shop-payment.js';
 import initializeShopPaymentHandler from '../server-handlers/initialize-shop-payment.js';
 import currencyRatesHandler from '../server-handlers/currency-rates.js';
@@ -62,6 +63,7 @@ const handlers = {
   '/admin-update': adminUpdateHandler,
   '/admin-customers': adminCustomersHandler,
   '/customer-notifications': customerNotificationsHandler,
+  '/device-lock': deviceLockHandler,
   '/complete-shop-payment': completeShopPaymentHandler,
   '/initialize-shop-payment': initializeShopPaymentHandler,
   '/product-release-notification': productReleaseNotificationHandler,
